@@ -1,5 +1,5 @@
 name: RealAICodeCheck
-description: "Deterministic checker for AI-generated Python code — catches fake-green tests, phantom imports, and weakened tests. Blocks the merge on BLOCKED."
+description: "Catches fake-green tests, phantom imports and weakened tests in AI-generated Python code. Blocks the merge on BLOCKED."
 branding:
   icon: shield
   color: purple
