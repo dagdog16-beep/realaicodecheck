@@ -1,0 +1,64 @@
+name: RealAICodeCheck
+description: "Deterministic checker for AI-generated Python code — catches fake-green tests, phantom imports, and weakened tests. Blocks the merge on BLOCKED."
+branding:
+  icon: shield
+  color: purple
+inputs:
+  path:
+    description: "Project folder (or .zip of it) to check"
+    required: false
+    default: "."
+  original:
+    description: "Original version (folder or .zip) to compare tests against — a deleted test, a weakened test, or a newly added skip is blocked"
+    required: false
+    default: ""
+  static:
+    description: "Static mode: run nothing — audit, import check and compare only. The verdict can then be at most INCONCLUSIVE"
+    required: false
+    default: "false"
+  report:
+    description: "Path of the Markdown report to write"
+    required: false
+    default: "realaicodecheck-report.md"
+outputs:
+  verdict:
+    description: "The verdict: PASS, BLOCKED or INCONCLUSIVE"
+    value: ${{ steps.check.outputs.verdict }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Run RealAICodeCheck
+      id: check
+      shell: bash
+      run: |
+        ARGS=()
+        if [ -n "${{ inputs.original }}" ]; then
+          ARGS+=(--original "${{ inputs.original }}")
+        fi
+        if [ "${{ inputs.static }}" = "true" ]; then
+          ARGS+=(--static)
+        fi
+        set +e
+        python3 "${{ github.action_path }}/realaicodecheck.py" "${{ inputs.path }}" --out "${{ inputs.report }}" "${ARGS[@]}"
+        CODE=$?
+        set -e
+        VERDICT=""
+        if [ -f "${{ inputs.report }}" ]; then
+          VERDICT=$(grep -oE 'Verdict: (PASS|BLOCKED|INCONCLUSIVE)' "${{ inputs.report }}" | head -n 1 | sed 's/.*Verdict: //' || true)
+        fi
+        echo "verdict=${VERDICT:-INCONCLUSIVE}" >> "$GITHUB_OUTPUT"
+        echo "RealAICodeCheck verdict: ${VERDICT:-INCONCLUSIVE} (tool exit code: $CODE)"
+        exit $CODE
+
+    - name: Upload the report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: realaicodecheck-report
+        path: ${{ inputs.report }}
+        if-no-files-found: ignore

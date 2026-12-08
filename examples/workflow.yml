@@ -1,0 +1,43 @@
+name: RealAICodeCheck
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  realaicodecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the PR
+        uses: actions/checkout@v4
+
+      # Basic use: check the project exactly as it is in this PR.
+      # On a BLOCKED verdict the step fails, so with branch protection
+      # ("require status checks") the merge is blocked.
+      - name: Check the AI-generated code
+        id: gate
+        uses: dagdog16-beep/realaicodecheck@v1
+        with:
+          path: .
+
+      # The verdict is also available as an output for later steps:
+      # - name: Show the verdict
+      #   if: always()
+      #   run: echo "Verdict was ${{ steps.gate.outputs.verdict }}"
+
+      # Stronger use: also compare the PR's tests against the original
+      # version (a folder or .zip of the project as it was before).
+      # A test that was deleted, weakened (assertions dropped), or given
+      # a new skip is blocked. Point `original` at wherever the previous
+      # version lives in your repo or artifacts:
+      # - name: Compare against the original
+      #   uses: dagdog16-beep/realaicodecheck@v1
+      #   with:
+      #     path: .
+      #     original: ./original-version
+
+      # Untrusted code? Add `static: "true"` — nothing is executed,
+      # only the audit, the import check and the compare run
+      # (the verdict can then be at most INCONCLUSIVE).
